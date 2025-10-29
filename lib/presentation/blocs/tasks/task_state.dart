@@ -1,19 +1,31 @@
 import '../../../domain/entities/task.dart';
 
-abstract class TasksState {}
+/// Represents different UI states for TaskBloc.
+abstract class TaskState {}
 
-class TasksInitial extends TasksState {}
+/// Initial state
+class TaskInitial extends TaskState {}
 
-class TasksLoadInProgress extends TasksState {}
+/// Loading state (when fetching or syncing)
+class TaskLoading extends TaskState {}
 
-class TasksLoadSuccess extends TasksState {
+/// Loaded state (with list of tasks)
+class TaskLoaded extends TaskState {
   final List<Task> tasks;
 
-  TasksLoadSuccess(this.tasks);
+  TaskLoaded(this.tasks);
 }
 
-class TasksFailure extends TasksState {
+/// Error state
+class TaskError extends TaskState {
   final String message;
 
-  TasksFailure(this.message);
+  TaskError(this.message);
+}
+
+/// Sync success or info message
+class TaskSynced extends TaskState {
+  final String message;
+
+  TaskSynced(this.message);
 }

@@ -1,28 +1,21 @@
-import 'dart:async';
-
 import 'package:connectivity_plus/connectivity_plus.dart';
 
+/// Handles network connectivity status for the app.
 class NetworkInfo {
-  final Connectivity _connectivity = Connectivity();
-  StreamController<bool> _controller = StreamController<bool>.broadcast();
+  final Connectivity connectivity;
 
-  NetworkInfo() {
-    _connectivity.onConnectivityChanged.listen((status) {
-      _controller.add(_isConnected(status));
-    });
-    // initial check:
-    _connectivity.checkConnectivity().then((status) {
-      _controller.add(_isConnected(status));
-    });
+  NetworkInfo(this.connectivity);
+
+  /// Checks if the device is currently connected to the internet.
+  Future<bool> get isConnected async {
+    final result = await connectivity.checkConnectivity();
+    return result != ConnectivityResult.none;
   }
 
-  bool _isConnected(ConnectivityResult r) {
-    return r == ConnectivityResult.mobile || r == ConnectivityResult.wifi;
-  }
-
-  Stream<bool> get onConnectivityChanged => _controller.stream;
-
-  void dispose() {
-    _controller.close();
+  /// Stream for monitoring connectivity changes.
+  Stream<bool> get onConnectionChange async* {
+    await for (final result in connectivity.onConnectivityChanged) {
+      yield result != ConnectivityResult.none;
+    }
   }
 }

@@ -1,81 +1,63 @@
+import '../../core/network_info.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/repositories/task_repository.dart';
 import '../datasources/firestore_service.dart';
 import '../datasources/local_db.dart';
 
+/// Concrete implementation of [TaskRepository].
+/// Handles data operations using both SQLite (offline) and Firestore (cloud).
 class TaskRepositoryImpl implements TaskRepository {
   final LocalDb localDb;
   final FirestoreService firestore;
+  final NetworkInfo networkInfo;
 
-  TaskRepositoryImpl({required this.localDb, required this.firestore});
+  TaskRepositoryImpl(this.localDb, this.firestore, this.networkInfo);
 
+  /// Add or update task in local DB and sync to Firestore if online.
   @override
-  Future<void> addOrUpdateLocalTask(Task t) async {
-    await localDb.insertOrReplaceTask(t);
+  Future<void> addOrUpdateLocalTask(Task task) async {
+    await localDb.insertOrReplaceTask(task);
+
+    if (await networkInfo.isConnected) {
+      await firestore.uploadTask(task);
+    }
   }
 
-  @override
-  Future<List<Task>> getLocalTasks() => localDb.getAllTasks();
-
+  /// Delete a task locally and remotely (if connected).
   @override
   Future<void> deleteLocalTask(String id) async {
-    await localDb.deleteTask(id, soft: true);
+    await localDb.markTaskDeleted(id);
+
+    if (await networkInfo.isConnected) {
+      await firestore.deleteTask(id);
+    }
   }
 
+  /// Fetch all tasks stored locally (offline access).
   @override
-  Future<void> syncWithCloud(String uid) async {
-    // bidirectional sync:
-    // 1) fetch cloud tasks
-    final cloudTasks = await firestore.fetchAllTasks(uid);
-    final localTasks = await localDb.getAllTasks(includeDeleted: true);
-
-    // Convert to maps for quick lookup
-    final Map<String, Task> cloudMap = {for (var t in cloudTasks) t.id: t};
-    final Map<String, Task> localMap = {for (var t in localTasks) t.id: t};
-
-    // 2) Merge step:
-    // - For each local task:
-    for (final local in localTasks) {
-      final cloud = cloudMap[local.id];
-      if (cloud == null) {
-        // local only -> push to cloud if not deleted; if deleted: ensure removed
-        if (!local.deleted) {
-          await firestore.uploadOrUpdateTask(uid, local);
-        } else {
-          // local deleted and not present in cloud: nothing
-        }
-      } else {
-        // exists both sides -> compare updatedAt timestamps
-        final localUp = DateTime.parse(local.updatedAt);
-        final cloudUp = DateTime.parse(cloud.updatedAt);
-        if (localUp.isAfter(cloudUp)) {
-          // local newer -> push to cloud
-          await firestore.uploadOrUpdateTask(uid, local);
-        } else if (cloudUp.isAfter(localUp)) {
-          // cloud newer -> overwrite local
-          await localDb.insertOrReplaceTask(cloud);
-        } else {
-          // equal -> nothing
-        }
-      }
-    }
-
-    // - For each cloud-only task:
-    for (final cloud in cloudTasks) {
-      if (!localMap.containsKey(cloud.id)) {
-        // cloud only
-        if (!cloud.deleted) {
-          await localDb.insertOrReplaceTask(cloud);
-        } else {
-          // cloud deleted -> ensure local deletion
-          await localDb.deleteTask(cloud.id, soft: false); // remove if present
-        }
-      }
-    }
+  Future<List<Task>> getLocalTasks() async {
+    return await localDb.getAllTasks();
   }
 
+  /// Manual sync – pulls new data from Firestore when user triggers it.
   @override
   Future<void> manualSync(String uid) async {
-    return syncWithCloud(uid);
+    if (await networkInfo.isConnected) {
+      await firestore.syncFromFirestore(uid, localDb);
+    }
+  }
+
+  /// (Optional) You can also provide a background auto-sync on connectivity.
+  Future<void> autoSync(String uid) async {
+    final isOnline = await networkInfo.isConnected;
+    if (isOnline) {
+      await firestore.syncFromFirestore(uid, localDb);
+    }
+  }
+
+  @override
+  Future<void> syncWithCloud(String uid) {
+    // TODO: implement syncWithCloud
+    throw UnimplementedError();
   }
 }

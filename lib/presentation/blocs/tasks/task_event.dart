@@ -1,17 +1,28 @@
 import '../../../domain/entities/task.dart';
 
-abstract class TasksEvent {}
+/// Events that trigger changes in the TaskBloc.
+abstract class TaskEvent {}
 
-class LoadLocalTasks extends TasksEvent {}
+/// Load all tasks (from local DB)
+class LoadTasks extends TaskEvent {}
 
-class AddOrUpdateTaskEvent extends TasksEvent {
+/// Add or update a task locally (and sync if online)
+class AddOrUpdateTaskEvent extends TaskEvent {
   final Task task;
 
   AddOrUpdateTaskEvent(this.task);
 }
 
-class DeleteTaskEvent extends TasksEvent {
+/// Delete a task locally (and sync if online)
+class DeleteTaskEvent extends TaskEvent {
   final String id;
 
   DeleteTaskEvent(this.id);
+}
+
+/// Trigger a manual Firestore → local sync
+class ManualSyncEvent extends TaskEvent {
+  final String uid;
+
+  ManualSyncEvent(this.uid);
 }

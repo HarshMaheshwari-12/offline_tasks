@@ -1,7 +1,13 @@
 abstract class AuthEvent {}
 
-class AppStarted extends AuthEvent {}
+class LoginRequested extends AuthEvent {
+  final String email, password;
+  LoginRequested(this.email, this.password);
+}
 
-class LoggedIn extends AuthEvent {}
+class RegisterRequested extends AuthEvent {
+  final String email, password;
+  RegisterRequested(this.email, this.password);
+}
 
-class LoggedOut extends AuthEvent {}
+class LogoutRequested extends AuthEvent {}

@@ -1,61 +1,96 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
-import '../../domain/entities/task.dart';
+import '../../../domain/entities/task.dart';
 import '../blocs/tasks/task_bloc.dart';
 import '../blocs/tasks/task_event.dart';
 import 'add_edit_task_screen.dart';
 
-class TaskDetailsScreen extends StatelessWidget {
+class TaskDetailScreen extends StatelessWidget {
   final Task task;
-  final String uid;
 
-  TaskDetailsScreen({required this.task, required this.uid});
+  const TaskDetailScreen({super.key, required this.task});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Task Details')),
+      appBar: AppBar(
+        title: Text(task.title),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              final updatedTask = await Navigator.push<Task?>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AddEditTaskScreen(task: task),
+                ),
+              );
+
+              if (updatedTask != null) {
+                context
+                    .read<TaskBloc>()
+                    .add(AddOrUpdateTaskEvent(updatedTask));
+              }
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () {
+              context.read<TaskBloc>().add(DeleteTaskEvent(task.id));
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(24.0),
+        child: ListView(
           children: [
-            Text(task.title, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(task.description),
-            const SizedBox(height: 8),
-            Text('Due: ${task.dueDateIso ?? "—"}'),
+            Text(
+              task.title,
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 12),
+            Text(task.description),
+            const SizedBox(height: 20),
             Row(
               children: [
-                ElevatedButton(
-                  onPressed: () async {
-                    final res = await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            AddEditTaskScreen(existing: task, uid: uid),
-                      ),
-                    );
-                    if (res == true) {
-                      context.read<TasksBloc>().add(LoadLocalTasks());
-                      Navigator.pop(context, true);
-                    }
-                  },
-                  child: Text('Edit'),
-                ),
-                SizedBox(width: 12),
-                ElevatedButton(
-                  onPressed: () {
-                    context.read<TasksBloc>().add(DeleteTaskEvent(task.id));
-                    context.read<TasksBloc>().add(LoadLocalTasks());
-                    Navigator.pop(context, true);
-                  },
-                  child: Text('Delete'),
-                ),
+                const Icon(Icons.date_range, size: 20),
+                const SizedBox(width: 6),
+                Text("Due: ${DateTime.parse(task.dueDateIso!!).toLocal()}"),
               ],
             ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Checkbox(
+                  value: task.completed,
+                  onChanged: (value) {
+                    final updated = task.copyWith(
+                      completed: value ?? false,
+                      updatedAt: DateTime.now().toIso8601String(),
+                    );
+                    context
+                        .read<TaskBloc>()
+                        .add(AddOrUpdateTaskEvent(updated));
+                  },
+                ),
+                const Text('Mark as complete'),
+              ],
+            ),
+            const SizedBox(height: 20),
+            if (task.attachmentPath != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Attachment:"),
+                  const SizedBox(height: 8),
+                  Text(task.attachmentPath!),
+                ],
+              ),
           ],
         ),
       ),

@@ -1,84 +1,88 @@
-import 'dart:async';
-import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
+
 import '../../domain/entities/task.dart';
 
+/// Handles local SQLite storage for offline tasks.
 class LocalDb {
-  static final LocalDb _instance = LocalDb._internal();
-
-  factory LocalDb() => _instance;
-
-  LocalDb._internal();
-
   Database? _db;
 
-  Future<Database> get database async {
-    if (_db != null) return _db!;
-    final docs = await getApplicationDocumentsDirectory();
-    final path = join(docs.path, 'offline_tasks.db');
-    _db = await openDatabase(path, version: 1, onCreate: _onCreate);
-    return _db!;
-  }
+  Future<void> init() async {
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, 'offline_tasks.db');
 
-  FutureOr<void> _onCreate(Database db, int version) async {
-    await db.execute('''
-      CREATE TABLE tasks(
-        id TEXT PRIMARY KEY,
-        title TEXT,
-        description TEXT,
-        dueDateIso TEXT,
-        completed INTEGER,
-        attachmentPath TEXT,
-        updatedAt TEXT,
-        deleted INTEGER
-      )
-    ''');
-  }
-
-  Future<void> insertOrReplaceTask(Task t) async {
-    final db = await database;
-    await db.insert(
-      'tasks',
-      t.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+    _db = await openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE tasks(
+            id TEXT PRIMARY KEY,
+            title TEXT,
+            description TEXT,
+            dueDateIso TEXT,
+            completed INTEGER,
+            attachmentPath TEXT,
+            updatedAt TEXT,
+            deleted INTEGER
+          )
+        ''');
+      },
     );
   }
 
-  Future<List<Task>> getAllTasks({bool includeDeleted = false}) async {
-    final db = await database;
-    final maps = await db.query(
+  Future<void> insertOrReplaceTask(Task task) async {
+    await _db?.insert('tasks', {
+      'id': task.id,
+      'title': task.title,
+      'description': task.description,
+      'dueDateIso': task.dueDateIso,
+      'completed': task.completed ? 1 : 0,
+      'attachmentPath': task.attachmentPath,
+      'updatedAt': task.updatedAt,
+      'deleted': task.deleted ? 1 : 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> updateTask(Task task) async {
+    await _db?.update(
       'tasks',
-      where: includeDeleted ? null : 'deleted = 0',
-      orderBy: 'updatedAt DESC',
+      {
+        'title': task.title,
+        'description': task.description,
+        'dueDateIso': task.dueDateIso,
+        'completed': task.completed ? 1 : 0,
+        'attachmentPath': task.attachmentPath,
+        'updatedAt': task.updatedAt,
+        'deleted': task.deleted ? 1 : 0,
+      },
+      where: 'id = ?',
+      whereArgs: [task.id],
     );
-    return maps.map((m) => Task.fromMap(m)).toList();
   }
 
-  Future<Task?> getTaskById(String id) async {
-    final db = await database;
-    final maps = await db.query('tasks', where: 'id = ?', whereArgs: [id]);
-    if (maps.isEmpty) return null;
-    return Task.fromMap(maps.first);
+  Future<void> markTaskDeleted(String id) async {
+    await _db?.update(
+      'tasks',
+      {'deleted': 1},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
-  Future<void> deleteTask(String id, {bool soft = true}) async {
-    final db = await database;
-    if (soft) {
-      await db.update(
-        'tasks',
-        {'deleted': 1, 'updatedAt': DateTime.now().toUtc().toIso8601String()},
-        where: 'id = ?',
-        whereArgs: [id],
+  Future<List<Task>> getAllTasks() async {
+    final maps = await _db?.query('tasks') ?? [];
+    return maps.map((map) {
+      return Task(
+        id: map['id'] as String,
+        title: map['title'] as String,
+        description: map['description'] as String,
+        dueDateIso: map['dueDateIso'] as String,
+        completed: (map['completed'] as int) == 1,
+        attachmentPath: map['attachmentPath'] as String?,
+        updatedAt: map['updatedAt'] as String,
+        deleted: (map['deleted'] as int) == 1,
       );
-    } else {
-      await db.delete('tasks', where: 'id = ?', whereArgs: [id]);
-    }
-  }
-
-  Future<List<Task>> getPendingLocalChanges() async {
-    // Concept: all tasks updated locally since last sync,
-    // For simplicity, we will send all tasks — production: track a separate sync queue
-    return getAllTasks(includeDeleted: true);
+    }).toList();
   }
 }

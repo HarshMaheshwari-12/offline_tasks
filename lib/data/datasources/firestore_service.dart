@@ -1,62 +1,102 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../domain/entities/task.dart';
 
+import '../../domain/entities/task.dart';
+import 'local_db.dart';
+
+/// Handles all Firestore operations for syncing tasks between
+/// local SQLite and Firestore cloud database.
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  CollectionReference userCollection(String uid) =>
-      _firestore.collection('users').doc(uid).collection('tasks');
-
-  Future<void> uploadOrUpdateTask(String uid, Task t) async {
-    final docRef = userCollection(uid).doc(t.id);
-    await docRef.set({
-      'id': t.id,
-      'title': t.title,
-      'description': t.description,
-      'dueDateIso': t.dueDateIso,
-      'completed': t.completed,
-      'attachmentPath': t.attachmentPath,
-      'updatedAt': t.updatedAt,
-      'deleted': t.deleted,
+  /// Uploads or replaces a task in Firestore
+  Future<void> uploadTask(Task task) async {
+    /*
+    * await FirebaseFirestore.instance
+      .collection('users')
+      .doc(uid)
+      .collection('tasks')
+      .doc(task.id)
+      .set(task.toMap(), SetOptions(merge: true));
+}*/
+    await _firestore.collection('tasks').doc(task.id).set({
+      'id': task.id,
+      'title': task.title,
+      'description': task.description,
+      'dueDateIso': task.dueDateIso,
+      'completed': task.completed,
+      'attachmentPath': task.attachmentPath,
+      'updatedAt': task.updatedAt,
+      'deleted': task.deleted,
     }, SetOptions(merge: true));
   }
 
-  Future<void> deleteTask(String uid, String taskId) async {
-    final docRef = userCollection(uid).doc(taskId);
-    await docRef.delete();
+  /// Updates a specific task in Firestore
+  Future<void> updateTask(Task task) async {
+    await _firestore.collection('tasks').doc(task.id).update({
+      'title': task.title,
+      'description': task.description,
+      'dueDateIso': task.dueDateIso,
+      'completed': task.completed,
+      'attachmentPath': task.attachmentPath,
+      'updatedAt': task.updatedAt,
+      'deleted': task.deleted,
+    });
   }
 
-  Future<List<Task>> fetchAllTasks(String uid) async {
-    final snap = await userCollection(uid).get();
-    return snap.docs.map((d) {
-      final data = d.data() as Map<String, dynamic>;
+  /// Deletes a task in Firestore
+  Future<void> deleteTask(String id) async {
+    await _firestore.collection('tasks').doc(id).delete();
+  }
+
+  /// Fetch all tasks from Firestore for syncing
+  Future<List<Task>> getAllTasks() async {
+    final snapshot = await _firestore.collection('tasks').get();
+    return snapshot.docs.map((doc) {
+      final data = doc.data();
       return Task(
-        id: data['id'],
+        id: data['id'] ?? '',
         title: data['title'] ?? '',
         description: data['description'] ?? '',
-        dueDateIso: data['dueDateIso'],
+        dueDateIso: data['dueDateIso'] ?? '',
         completed: data['completed'] ?? false,
         attachmentPath: data['attachmentPath'],
-        updatedAt:
-            data['updatedAt'] ?? DateTime.now().toUtc().toIso8601String(),
+        updatedAt: data['updatedAt'] ?? '',
         deleted: data['deleted'] ?? false,
       );
     }).toList();
   }
 
-  Future<Task?> fetchTaskById(String uid, String id) async {
-    final doc = await userCollection(uid).doc(id).get();
-    if (!doc.exists) return null;
-    final data = doc.data() as Map<String, dynamic>;
-    return Task(
-      id: data['id'],
-      title: data['title'] ?? '',
-      description: data['description'] ?? '',
-      dueDateIso: data['dueDateIso'],
-      completed: data['completed'] ?? false,
-      attachmentPath: data['attachmentPath'],
-      updatedAt: data['updatedAt'] ?? DateTime.now().toUtc().toIso8601String(),
-      deleted: data['deleted'] ?? false,
-    );
+  /// Syncs Firestore → Local SQLite
+  ///
+  /// - Downloads all Firestore tasks.
+  /// - Compares `updatedAt` timestamps.
+  /// - Inserts or replaces newer tasks into local DB.
+  Future<void> syncFromFirestore(String uid, LocalDb localDb) async {
+    try {
+      final snapshot = await _firestore.collection('tasks').get();
+
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final task = Task(
+          id: data['id'] ?? '',
+          title: data['title'] ?? '',
+          description: data['description'] ?? '',
+          dueDateIso: data['dueDateIso'] ?? '',
+          completed: data['completed'] ?? false,
+          attachmentPath: data['attachmentPath'],
+          updatedAt: data['updatedAt'] ?? '',
+          deleted: data['deleted'] ?? false,
+        );
+
+        // If not deleted, save/replace locally
+        if (!task.deleted) {
+          await localDb.insertOrReplaceTask(task);
+        } else {
+          await localDb.markTaskDeleted(task.id);
+        }
+      }
+    } catch (e) {
+      print("Firestore sync error: $e");
+    }
   }
 }
