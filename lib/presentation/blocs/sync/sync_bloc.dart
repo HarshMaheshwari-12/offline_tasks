@@ -1,10 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../domain/repositories/task_repository.dart';
 import 'sync_event.dart';
 import 'sync_state.dart';
-import '../../../domain/repositories/task_repository.dart';
 
 class SyncBloc extends Bloc<SyncEvent, SyncState> {
   final TaskRepository repository;
+
   SyncBloc({required this.repository}) : super(SyncIdle()) {
     on<ConnectivityChanged>((e, emit) async {
       if (e.isConnected) {

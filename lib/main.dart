@@ -26,6 +26,7 @@ void main() async {
 
 class MyApp extends StatelessWidget {
   final TaskRepositoryImpl repository;
+
   const MyApp({required this.repository, super.key});
 
   @override
@@ -38,10 +39,7 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'Offline Tasks',
-        theme: ThemeData(
-          useMaterial3: true,
-          colorSchemeSeed: Colors.blue,
-        ),
+        theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.blue),
         home: AppEntry(),
       ),
     );

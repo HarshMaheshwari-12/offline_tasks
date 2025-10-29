@@ -1,19 +1,21 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:offline_tasks/presentation/screens/tasks_detail_screen.dart';
-import '../blocs/tasks/task_bloc.dart';
-import '../blocs/tasks/task_event.dart';
-import '../blocs/tasks/task_state.dart';
+
+import '../../core/network_info.dart';
+import '../../presentation/widgets/sync_banner.dart';
 import '../blocs/sync/sync_bloc.dart';
 import '../blocs/sync/sync_event.dart';
 import '../blocs/sync/sync_state.dart';
+import '../blocs/tasks/task_bloc.dart';
+import '../blocs/tasks/task_event.dart';
+import '../blocs/tasks/task_state.dart';
 import 'add_edit_task_screen.dart';
-import '../../core/network_info.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../../presentation/widgets/sync_banner.dart';
 
 class TasksListScreen extends StatefulWidget {
   final String uid;
+
   TasksListScreen({required this.uid});
 
   @override
@@ -58,9 +60,7 @@ class _TasksListScreenState extends State<TasksListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tasks'),
-        actions: [
-          IconButton(onPressed: _logout, icon: Icon(Icons.logout)),
-        ],
+        actions: [IconButton(onPressed: _logout, icon: Icon(Icons.logout))],
       ),
       body: Column(
         children: [
@@ -76,22 +76,48 @@ class _TasksListScreenState extends State<TasksListScreen> {
               onRefresh: _onRefresh,
               child: BlocBuilder<TasksBloc, TasksState>(
                 builder: (context, state) {
-                  if (state is TasksLoadInProgress) return Center(child: CircularProgressIndicator());
+                  if (state is TasksLoadInProgress)
+                    return Center(child: CircularProgressIndicator());
                   if (state is TasksLoadSuccess) {
                     final tasks = state.tasks;
-                    if (tasks.isEmpty) return ListView(children: [Center(child: Padding(padding: EdgeInsets.all(24.0), child: Text('No tasks available')))]);
+                    if (tasks.isEmpty)
+                      return ListView(
+                        children: [
+                          Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24.0),
+                              child: Text('No tasks available'),
+                            ),
+                          ),
+                        ],
+                      );
                     return ListView.builder(
                       itemCount: tasks.length,
                       itemBuilder: (context, index) {
                         final t = tasks[index];
                         return Dismissible(
                           key: ValueKey(t.id),
-                          background: Container(color: Colors.red, child: Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.all(8), child: Icon(Icons.delete, color: Colors.white)))),
+                          background: Container(
+                            color: Colors.red,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: EdgeInsets.all(8),
+                                child: Icon(Icons.delete, color: Colors.white),
+                              ),
+                            ),
+                          ),
                           direction: DismissDirection.startToEnd,
                           onDismissed: (_) {
-                            context.read<TasksBloc>().add(DeleteTaskEvent(t.id));
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Deleted locally')));
-                            context.read<SyncBloc>().add(ManualSyncRequested(widget.uid));
+                            context.read<TasksBloc>().add(
+                              DeleteTaskEvent(t.id),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Deleted locally')),
+                            );
+                            context.read<SyncBloc>().add(
+                              ManualSyncRequested(widget.uid),
+                            );
                           },
                           child: ListTile(
                             title: Text(t.title),
@@ -99,13 +125,30 @@ class _TasksListScreenState extends State<TasksListScreen> {
                             trailing: Checkbox(
                               value: t.completed,
                               onChanged: (v) {
-                                final updated = t.copyWith(completed: v ?? false, updatedAt: DateTime.now().toUtc().toIso8601String());
-                                context.read<TasksBloc>().add(AddOrUpdateTaskEvent(updated));
-                                context.read<SyncBloc>().add(ManualSyncRequested(widget.uid));
+                                final updated = t.copyWith(
+                                  completed: v ?? false,
+                                  updatedAt: DateTime.now()
+                                      .toUtc()
+                                      .toIso8601String(),
+                                );
+                                context.read<TasksBloc>().add(
+                                  AddOrUpdateTaskEvent(updated),
+                                );
+                                context.read<SyncBloc>().add(
+                                  ManualSyncRequested(widget.uid),
+                                );
                               },
                             ),
                             onTap: () async {
-                              final res = await Navigator.push(context, MaterialPageRoute(builder: (_) => TaskDetailsScreen(task: t, uid: widget.uid)));
+                              final res = await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => TaskDetailsScreen(
+                                    task: t,
+                                    uid: widget.uid,
+                                  ),
+                                ),
+                              );
                               if (res == true) {
                                 context.read<TasksBloc>().add(LoadLocalTasks());
                               }
@@ -115,7 +158,8 @@ class _TasksListScreenState extends State<TasksListScreen> {
                       },
                     );
                   }
-                  if (state is TasksFailure) return Center(child: Text('Failed: ${state.message}'));
+                  if (state is TasksFailure)
+                    return Center(child: Text('Failed: ${state.message}'));
                   return Center(child: Text('Idle'));
                 },
               ),
@@ -125,7 +169,12 @@ class _TasksListScreenState extends State<TasksListScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final created = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddEditTaskScreen(uid: widget.uid)));
+          final created = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AddEditTaskScreen(uid: widget.uid),
+            ),
+          );
           if (created == true) context.read<TasksBloc>().add(LoadLocalTasks());
         },
         child: Icon(Icons.add),

@@ -1,9 +1,7 @@
-import 'package:uuid/uuid.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/repositories/task_repository.dart';
-import '../datasources/local_db.dart';
 import '../datasources/firestore_service.dart';
-import '../../core/utils.dart';
+import '../datasources/local_db.dart';
 
 class TaskRepositoryImpl implements TaskRepository {
   final LocalDb localDb;
@@ -32,8 +30,8 @@ class TaskRepositoryImpl implements TaskRepository {
     final localTasks = await localDb.getAllTasks(includeDeleted: true);
 
     // Convert to maps for quick lookup
-    final Map<String, Task> cloudMap = { for (var t in cloudTasks) t.id : t };
-    final Map<String, Task> localMap = { for (var t in localTasks) t.id : t };
+    final Map<String, Task> cloudMap = {for (var t in cloudTasks) t.id: t};
+    final Map<String, Task> localMap = {for (var t in localTasks) t.id: t};
 
     // 2) Merge step:
     // - For each local task:

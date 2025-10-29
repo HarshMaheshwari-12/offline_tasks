@@ -22,7 +22,16 @@ class Task extends Equatable {
   });
 
   @override
-  List<Object?> get props => [id, title, description, dueDateIso, completed, attachmentPath, updatedAt, deleted];
+  List<Object?> get props => [
+    id,
+    title,
+    description,
+    dueDateIso,
+    completed,
+    attachmentPath,
+    updatedAt,
+    deleted,
+  ];
 
   Task copyWith({
     String? id,

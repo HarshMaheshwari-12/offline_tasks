@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../domain/entities/task.dart';
 
-Future<String?> showConflictDialog(BuildContext context, Task local, Task cloud) {
+Future<String?> showConflictDialog(
+  BuildContext context,
+  Task local,
+  Task cloud,
+) {
   return showDialog<String>(
     context: context,
     builder: (context) {
@@ -10,14 +14,24 @@ Future<String?> showConflictDialog(BuildContext context, Task local, Task cloud)
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Local (updated ${local.updatedAt.toString()}):\n${local.title}\n${local.description}'),
+            Text(
+              'Local (updated ${local.updatedAt.toString()}):\n${local.title}\n${local.description}',
+            ),
             Divider(),
-            Text('Cloud (updated ${cloud.updatedAt.toString()}):\n${cloud.title}\n${cloud.description}')
+            Text(
+              'Cloud (updated ${cloud.updatedAt.toString()}):\n${cloud.title}\n${cloud.description}',
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, 'cloud'), child: Text('Keep Cloud')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, 'local'), child: Text('Keep Local')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'cloud'),
+            child: Text('Keep Cloud'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, 'local'),
+            child: Text('Keep Local'),
+          ),
         ],
       );
     },

@@ -8,6 +8,7 @@ import '../blocs/tasks/task_event.dart';
 class AddEditTaskScreen extends StatefulWidget {
   final Task? existing;
   final String uid;
+
   AddEditTaskScreen({this.existing, required this.uid});
 
   @override
@@ -25,7 +26,8 @@ class _AddEditTaskScreenState extends State<AddEditTaskScreen> {
     if (widget.existing != null) {
       _title.text = widget.existing!.title;
       _desc.text = widget.existing!.description;
-      if (widget.existing!.dueDateIso != null) _due = DateTime.parse(widget.existing!.dueDateIso!);
+      if (widget.existing!.dueDateIso != null)
+        _due = DateTime.parse(widget.existing!.dueDateIso!);
     }
   }
 
@@ -49,26 +51,46 @@ class _AddEditTaskScreenState extends State<AddEditTaskScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.existing == null ? 'Add Task' : 'Edit Task')),
+      appBar: AppBar(
+        title: Text(widget.existing == null ? 'Add Task' : 'Edit Task'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(12.0),
-        child: Column(children: [
-          TextField(controller: _title, decoration: InputDecoration(labelText: 'Title')),
-          TextField(controller: _desc, decoration: InputDecoration(labelText: 'Description')),
-          Row(children: [
-            Text(_due == null ? 'No due date' : 'Due: ${_due!.toLocal()}'),
+        child: Column(
+          children: [
+            TextField(
+              controller: _title,
+              decoration: InputDecoration(labelText: 'Title'),
+            ),
+            TextField(
+              controller: _desc,
+              decoration: InputDecoration(labelText: 'Description'),
+            ),
+            Row(
+              children: [
+                Text(_due == null ? 'No due date' : 'Due: ${_due!.toLocal()}'),
+                Spacer(),
+                TextButton(
+                  child: Text('Pick'),
+                  onPressed: () async {
+                    final d = await showDatePicker(
+                      context: context,
+                      initialDate: _due ?? DateTime.now(),
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                    );
+                    if (d != null)
+                      setState(() {
+                        _due = d;
+                      });
+                  },
+                ),
+              ],
+            ),
             Spacer(),
-            TextButton(
-              child: Text('Pick'),
-              onPressed: () async {
-                final d = await showDatePicker(context: context, initialDate: _due ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
-                if (d != null) setState(() { _due = d; });
-              },
-            )
-          ]),
-          Spacer(),
-          ElevatedButton(onPressed: _save, child: Text('Save')),
-        ]),
+            ElevatedButton(onPressed: _save, child: Text('Save')),
+          ],
+        ),
       ),
     );
   }

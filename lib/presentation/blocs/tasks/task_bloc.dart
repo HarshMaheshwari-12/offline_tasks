@@ -1,8 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:offline_tasks/presentation/blocs/tasks/task_event.dart';
 import 'package:offline_tasks/presentation/blocs/tasks/task_state.dart';
+
 import '../../../domain/repositories/task_repository.dart';
-import '../../../domain/entities/task.dart';
 
 class TasksBloc extends Bloc<TasksEvent, TasksState> {
   final TaskRepository repository;

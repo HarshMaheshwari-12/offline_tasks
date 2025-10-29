@@ -4,7 +4,8 @@ import '../../domain/entities/task.dart';
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  CollectionReference userCollection(String uid) => _firestore.collection('users').doc(uid).collection('tasks');
+  CollectionReference userCollection(String uid) =>
+      _firestore.collection('users').doc(uid).collection('tasks');
 
   Future<void> uploadOrUpdateTask(String uid, Task t) async {
     final docRef = userCollection(uid).doc(t.id);
@@ -36,7 +37,8 @@ class FirestoreService {
         dueDateIso: data['dueDateIso'],
         completed: data['completed'] ?? false,
         attachmentPath: data['attachmentPath'],
-        updatedAt: data['updatedAt'] ?? DateTime.now().toUtc().toIso8601String(),
+        updatedAt:
+            data['updatedAt'] ?? DateTime.now().toUtc().toIso8601String(),
         deleted: data['deleted'] ?? false,
       );
     }).toList();
